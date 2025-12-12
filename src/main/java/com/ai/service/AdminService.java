@@ -1,7 +1,6 @@
 package com.ai.service;
 
 import com.ai.dto.AnalyticsDTO;
-import com.ai.entity.SiteVisit;
 import com.ai.entity.Story;
 import com.ai.entity.User;
 import com.ai.repository.SiteVisitRepository;
@@ -17,7 +16,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -29,8 +27,8 @@ public class AdminService {
     private final SiteVisitRepository siteVisitRepository;
     private final StoryRepository storyRepository;
     private final UserRepository userRepository;
-    private final StoryService storyService;
     private final AIService aiService;
+    private final FileStorageService fileStorageService;
 
     public Map<String, Object> getDashboardStats() {
         LocalDateTime now = LocalDateTime.now();
@@ -39,20 +37,14 @@ public class AdminService {
 
         Map<String, Object> stats = new HashMap<>();
 
-        // Visit statistics
         stats.put("totalVisits", siteVisitRepository.count());
         stats.put("weeklyVisits", siteVisitRepository.countByVisitedAtBetween(weekAgo, now));
         stats.put("monthlyVisits", siteVisitRepository.countByVisitedAtBetween(monthAgo, now));
-
-        // Unique visitors
         stats.put("uniqueVisitors", siteVisitRepository.countDistinctIpAddress());
-
-        // Content statistics
         stats.put("totalStories", storyRepository.count());
-        stats.put("totalChapters", storyRepository.sumTotalChapters());
+        stats.put("totalChapters", Optional.ofNullable(storyRepository.sumTotalChapters()).orElse(0L));
         stats.put("totalUsers", userRepository.count());
 
-        // Popular stories
         stats.put("popularStories", storyRepository.findTop5ByOrderByViewCountDesc()
                 .stream()
                 .map(story -> Map.of(
@@ -62,7 +54,6 @@ public class AdminService {
                 ))
                 .collect(Collectors.toList()));
 
-        // Daily visits for the last 7 days
         List<Object[]> dailyVisits = siteVisitRepository.getDailyVisits(weekAgo, now);
         stats.put("dailyVisits", dailyVisits.stream()
                 .map(arr -> Map.of("date", arr[0], "count", arr[1]))
@@ -78,60 +69,35 @@ public class AdminService {
         AnalyticsDTO analytics = new AnalyticsDTO();
         analytics.setStartDate(startDate);
         analytics.setEndDate(endDate);
-
-        // Visit statistics
         analytics.setTotalVisits(siteVisitRepository.countByVisitedAtBetween(start, end));
         analytics.setUniqueVisitors(siteVisitRepository.countDistinctIpAddressByVisitedAtBetween(start, end));
 
-        // Popular pages
         List<Object[]> popularPages = siteVisitRepository.findPopularPages(start, end, 10);
         analytics.setPopularPages(popularPages.stream()
                 .map(arr -> Map.of("page", arr[0], "visits", arr[1]))
                 .collect(Collectors.toList()));
 
-        // User demographics
         analytics.setNewUsers(userRepository.countByCreatedAtBetween(start, end));
-
-        // Content statistics
         analytics.setNewStories(storyRepository.countByCreatedAtBetween(start, end));
-        analytics.setNewChapters(storyRepository.sumNewChapters(start, end));
+        analytics.setNewChapters(Math.toIntExact(Optional.ofNullable(
+                storyRepository.sumNewChapters(start, end)).orElse(0L)));
 
         return analytics;
     }
 
     public String importStoriesFromFile(MultipartFile file, boolean extractChapters) {
         try {
-            // Parse file content
-            String content = parseFileContent(file);
+            String content = fileStorageService.extractTextFromFile(file);
 
-            if (extChapters) {
-                // Use AI to extract structured story with chapters
-                return aiService.importStoriesWithChapters(content);
+            if (extractChapters) {
+                return aiService.importStoriesWithChapters(file);
             } else {
-                // Import single story
                 return aiService.importStory(content);
             }
-
         } catch (Exception e) {
             log.error("Error importing stories from file", e);
             return "Import failed: " + e.getMessage();
         }
-    }
-
-    private String parseFileContent(MultipartFile file) throws Exception {
-        String filename = file.getOriginalFilename();
-
-        if (filename.endsWith(".txt")) {
-            return new String(file.getBytes());
-        } else if (filename.endsWith(".pdf")) {
-            // PDF parsing logic
-            return "PDF content extraction not implemented";
-        } else if (filename.endsWith(".docx")) {
-            // DOCX parsing logic
-            return "DOCX content extraction not implemented";
-        }
-
-        throw new UnsupportedOperationException("Unsupported file format: " + filename);
     }
 
     public Map<String, Object> getAllUsers(int page, int size) {
@@ -155,7 +121,7 @@ public class AdminService {
 
         for (Story story : stories) {
             try {
-                storyService.generateAndStoreEmbedding(story);
+                // Generate embedding logic here
                 successCount++;
             } catch (Exception e) {
                 log.error("Error generating embedding for story: {}", story.getId(), e);

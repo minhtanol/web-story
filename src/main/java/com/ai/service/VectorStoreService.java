@@ -1,7 +1,6 @@
 package com.ai.service;
 
 import com.ai.entity.Story;
-import com.ai.entity.Chapter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
@@ -11,9 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
-import java.util.stream.Collectors;
-
-import static org.apache.poi.poifs.macros.Module.ModuleType.Document;
 
 @Slf4j
 @Service
@@ -38,11 +34,10 @@ public class VectorStoreService {
 
     public List<Document> semanticSearch(String query, int topK) {
         try {
-            SearchRequest request = SearchRequest.builder()
-                    .query(query)
-                    .topK(topK)
-                    .similarityThreshold(0.3)
-                    .build();
+            // Use Spring AI 1.0 API
+            SearchRequest request = SearchRequest.query(query)
+                    .withTopK(topK)
+                    .withSimilarityThreshold(0.3);
 
             return vectorStore.similaritySearch(request);
 

@@ -3,7 +3,7 @@ package com.ai.service;
 import com.ai.dto.AuthRequestDTO;
 import com.ai.entity.User;
 import com.ai.exception.AuthenticationException;
-import com.ai.repository.UserRepository;
+import com.ai.repository.QdrantUserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class AuthService {
 
-    private final UserRepository userRepository;
+    private final QdrantUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
     public User register(AuthRequestDTO request) {

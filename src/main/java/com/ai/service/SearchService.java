@@ -23,12 +23,25 @@ public class SearchService {
 
     private final StoryRepository storyRepository;
     private final DTOConverter dtoConverter;
+    private final QdrantService qdrantService;
 
     public Page<StoryDTO> searchByKeyword(String keyword, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-
         Page<Story> stories = storyRepository.searchByKeyword(keyword, pageable);
         return stories.map(dtoConverter::toStoryDTO);
+    }
+
+    public List<StoryDTO> semanticSearch(String query, int limit) {
+        try {
+            List<Story> stories = qdrantService.hybridSearch(query, limit);
+            return stories.stream()
+                    .map(dtoConverter::toStoryDTO)
+                    .toList();
+        } catch (Exception e) {
+            log.error("Semantic search failed, falling back to keyword search", e);
+            Page<StoryDTO> fallbackResults = searchByKeyword(query, 0, limit);
+            return fallbackResults.getContent();
+        }
     }
 
     public Page<StoryDTO> advancedSearch(String category, String author, String status, int page, int size) {

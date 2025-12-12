@@ -1,12 +1,13 @@
 package com.ai.service;
 
-import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -55,29 +56,29 @@ public class FileStorageService {
         }
     }
 
-    public Resource loadFile(String fileName) {
+    public byte[] loadFile(String fileName) {
         try {
             Path filePath = this.fileStorageLocation.resolve(fileName).normalize();
-            UrlResource resource = new UrlResource(filePath.toUri());
+            Resource resource = new UrlResource(filePath.toUri());
 
             if (resource.exists() || resource.isReadable()) {
-                return (Resource) resource;
+                return Files.readAllBytes(filePath);
             } else {
                 throw new RuntimeException("File not found or not readable: " + fileName);
             }
         } catch (MalformedURLException ex) {
             throw new RuntimeException("File not found: " + fileName, ex);
+        } catch (IOException ex) {
+            throw new RuntimeException("Error reading file: " + fileName, ex);
         }
     }
 
     public String storeCoverImage(MultipartFile imageFile) {
-        // Validate image
         String contentType = imageFile.getContentType();
         if (contentType == null || !contentType.startsWith("image/")) {
             throw new RuntimeException("File must be an image");
         }
 
-        // Create images subdirectory
         Path imagePath = this.fileStorageLocation.resolve("images");
         try {
             Files.createDirectories(imagePath);
@@ -103,14 +104,14 @@ public class FileStorageService {
 
         if (filename.toLowerCase().endsWith(".pdf")) {
             try (InputStream inputStream = file.getInputStream();
-                 PDDocument document = PDDocument.load(inputStream)) {
+                 PDDocument document = Loader.loadPDF(inputStream.readAllBytes())) {
                 PDFTextStripper stripper = new PDFTextStripper();
                 return stripper.getText(document);
             }
         } else if (filename.toLowerCase().endsWith(".docx")) {
             try (InputStream inputStream = file.getInputStream();
-                 XWPFDocument document = new XWPFDocument(inputStream)) {
-                XWPFWordExtractor extractor = new XWPFWordExtractor(document);
+                 XWPFDocument document = new XWPFDocument(inputStream);
+                 XWPFWordExtractor extractor = new XWPFWordExtractor(document)) {
                 return extractor.getText();
             }
         } else if (filename.toLowerCase().endsWith(".txt")) {

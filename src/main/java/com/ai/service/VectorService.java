@@ -1,13 +1,14 @@
 package com.ai.service;
 
-import com.ai.entity.Story;
 import com.ai.entity.Chapter;
-import jakarta.transaction.Transactional;
+import com.ai.entity.Story;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
@@ -73,7 +74,12 @@ public class VectorService {
 
     public List<Story> semanticSearch(String query, int limit) {
         try {
-            List<Document> results = vectorStore.similaritySearch(query, limit);
+            // Use SearchRequest with Spring AI 1.0 API
+            SearchRequest searchRequest = SearchRequest.query(query)
+                    .withTopK(limit)
+                    .withSimilarityThreshold(0.3);
+
+            List<Document> results = vectorStore.similaritySearch(searchRequest);
 
             Set<Long> storyIds = new HashSet<>();
             for (Document doc : results) {

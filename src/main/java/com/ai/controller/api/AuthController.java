@@ -10,6 +10,8 @@ import com.ai.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,13 +26,16 @@ public class AuthController {
 
     private final AuthService authService;
     private final JwtService jwtService;
+    private final UserDetailsService userDetailsService;
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponseDTO>> register(@Valid @RequestBody AuthRequestDTO request) {
         User user = authService.register(request);
 
-        String token = jwtService.generateToken(user);
-        String refreshToken = jwtService.generateRefreshToken(user);
+        // Load UserDetails for token generation
+        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getUsername());
+        String token = jwtService.generateToken(userDetails);
+        String refreshToken = jwtService.generateRefreshToken(userDetails);
 
         AuthResponseDTO response = AuthResponseDTO.builder()
                 .token(token)
@@ -47,8 +52,10 @@ public class AuthController {
     public ResponseEntity<ApiResponse<AuthResponseDTO>> login(@Valid @RequestBody AuthRequestDTO request) {
         User user = authService.authenticate(request);
 
-        String token = jwtService.generateToken(user);
-        String refreshToken = jwtService.generateRefreshToken(user);
+        // Load UserDetails for token generation
+        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getUsername());
+        String token = jwtService.generateToken(userDetails);
+        String refreshToken = jwtService.generateRefreshToken(userDetails);
 
         AuthResponseDTO response = AuthResponseDTO.builder()
                 .token(token)
@@ -64,8 +71,21 @@ public class AuthController {
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthResponseDTO>> refresh(@RequestBody RefreshTokenRequest request) {
         // Validate refresh token and generate new access token
-        // Implementation depends on your refresh token logic
+        String username = jwtService.extractUsername(request.getRefreshToken());
+        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
-        return ResponseEntity.ok(ApiResponse.success("Token refreshed"));
+        if (jwtService.isTokenValid(request.getRefreshToken(), userDetails)) {
+            String newToken = jwtService.generateToken(userDetails);
+
+            AuthResponseDTO response = AuthResponseDTO.builder()
+                    .token(newToken)
+                    .refreshToken(request.getRefreshToken())
+                    .username(username)
+                    .build();
+
+            return ResponseEntity.ok(ApiResponse.success("Token refreshed", response));
+        }
+
+        return ResponseEntity.badRequest().body(ApiResponse.error("Invalid refresh token"));
     }
 }

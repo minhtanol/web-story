@@ -1,10 +1,10 @@
 spring:
   application:
-    name: story-web
+    name: web-story
 
   ai:
     openai:
-      api-key: ${OPENAI_API_KEY:sk-dummy}
+      api-key: ${OPENAI_API_KEY:sk-dummy-key-for-testing}
       chat:
         options:
           model: gpt-3.5-turbo
@@ -16,10 +16,9 @@ spring:
     vectorstore:
       qdrant:
         host: ${QDRANT_HOST:localhost}
-        port: ${QDRANT_PORT:6333}
+        port: 6333
         collection-name: story_vectors
         use-tls: false
-        api-key: ${QDRANT_API_KEY:}
 
   servlet:
     multipart:
@@ -30,20 +29,17 @@ server:
   port: 8080
 
 jwt:
-  secret: ${JWT_SECRET:dGhpc2lzYXRlc3RzZWNyZXRrZXlmb3Jqd3R0b2tlbmdlbmVyYXRpb24=}
+  secret: ${JWT_SECRET:dGhpc2lzYXRlc3RzZWNyZXRrZXlmb3Jqd3R0b2tlbmdlbmVyYXRpb25taW5pbXVtMzJjaGFyYWN0ZXJz}
   expiration: 86400000
   refresh-expiration: 604800000
 
 file:
   upload-dir: ./uploads
-  backup-dir: ./backups
 
-qdrant:
-  backup:
-    retention-days: 30
+app:
+  base-url: http://localhost:8080
 
 logging:
   level:
-    org.springframework.ai: INFO
+    org.springframework.ai: DEBUG
     com.ai: DEBUG
-    org.springframework.web: INFO

@@ -1,0 +1,73 @@
+spring:
+  application:
+    name: story-web
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/storydb?useSSL=false&serverTimezone=UTC
+    username: root
+    password: password
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQL8Dialect
+
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:sk-dummy}
+      chat:
+        options:
+          model: gpt-3.5-turbo
+          temperature: 0.7
+      embedding:
+        options:
+          model: text-embedding-ada-002
+
+    vectorstore:
+      qdrant:
+        host: localhost
+        port: 6333
+        collection-name: story_vectors
+        use-tls: false
+
+  quartz:
+    job-store-type: memory
+    properties:
+      org:
+        quartz:
+          scheduler:
+            instanceName: StoryScheduler
+            instanceId: AUTO
+          threadPool:
+            threadCount: 5
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+server:
+  port: 8080
+
+jwt:
+  secret: ${JWT_SECRET:your-256-bit-secret-key}
+  expiration: 86400000
+
+file:
+  upload-dir: ./uploads
+  backup-dir: ./backups
+
+qdrant:
+  backup:
+    retention-days: 30
+
+logging:
+  level:
+    org.springframework.ai: INFO
+    com.ai: DEBUG
+    org.springframework.web: INFO
